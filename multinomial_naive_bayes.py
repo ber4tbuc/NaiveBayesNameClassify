@@ -28,15 +28,15 @@ class MultinomialNaiveBayes:
         self.classes_ = None
         self.class_priors_ = {}  # π^c = P(y=c)
         self.feature_probs_ = {}  # θ_αc = P(harf_α | y=c)
-        # Türkçe alfabede 29 harf: A, B, C, Ç, D, E, F, G, Ğ, H, I, İ, J, K, L, M, N, O, Ö, P, R, S, Ş, T, U, Ü, V, Y, Z
-        self.vocab_size_ = 29  # Türkçe alfabedeki 29 harf
+        # Genişletilmiş özellik vektörü: 29 + 29 + 29 + 841 + 841 + 24389 + 4 = 26162
+        self.vocab_size_ = 26162  # Toplam özellik sayısı
         
     def fit(self, X, y):
         """
         Modeli eğitir
         
         Parameters:
-        X: harf sayı matrisi (n_samples, 29) - her satır bir isim, her sütun bir harf (Türkçe alfabede 29 harf)
+        X: özellik matrisi (n_samples, 26162) - her satır bir isim, her sütun bir özellik
         y: etiketler (n_samples,) - 0=Erkek, 1=Kız
         
         Formüller (Cornell):
@@ -58,21 +58,21 @@ class MultinomialNaiveBayes:
             # Önsel olasılık: π^c = P(y=c) = n_c / n
             self.class_priors_[c] = n_c / n_samples
             
-            # Her harf için toplam sayı: ∑ni=1 I(yi=c)xiα
-            # X_c.shape = (n_c, 29) - her satır bir isim, her sütun bir harf sayısı
-            total_letter_counts = np.sum(X_c, axis=0)  # Her harf için toplam (29,)
+            # Her özellik için toplam sayı: ∑ni=1 I(yi=c)xiα
+            # X_c.shape = (n_c, 26162) - her satır bir isim, her sütun bir özellik
+            total_feature_counts = np.sum(X_c, axis=0)  # Her özellik için toplam (26162,)
             
             # Her ismin toplam harf sayısı: mi (her isim için)
             total_chars_per_name = np.sum(X_c, axis=1)  # (n_c,)
             total_chars_all = np.sum(total_chars_per_name)  # ∑ni=1 I(yi=c)mi
             
             # θ_αc = (∑ni=1 I(yi=c)xiα + l) / (∑ni=1 I(yi=c)mi + l·d)
-            # Her harf için olasılık hesapla
-            numerator = total_letter_counts + self.alpha  # ∑xiα + l
+            # Her özellik için olasılık hesapla
+            numerator = total_feature_counts + self.alpha  # ∑xiα + l
             denominator = total_chars_all + self.alpha * self.vocab_size_  # ∑mi + l·d
             
             # Olasılıkları kaydet (log space'de çalışmak için)
-            self.feature_probs_[c] = numerator / denominator  # (29,)
+            self.feature_probs_[c] = numerator / denominator  # (26162,)
             
             # Sıfır olasılığı önle (çok küçük değer ekle)
             self.feature_probs_[c] = np.where(
@@ -98,10 +98,10 @@ class MultinomialNaiveBayes:
             # Log önsel olasılık: log(π^c)
             log_posterior = math.log(self.class_priors_[c] + 1e-10)
             
-            # Her harf için log likelihood ekle
+            # Her özellik için log likelihood ekle
             # ∑α=1^d x_α * log(θ_αc)
             for alpha in range(self.vocab_size_):
-                if x[alpha] > 0:  # Eğer bu harf isimde varsa
+                if x[alpha] > 0:  # Eğer bu özellik aktifse
                     log_posterior += x[alpha] * math.log(self.feature_probs_[c][alpha] + 1e-10)
             
             log_posteriors[c] = log_posterior
@@ -112,7 +112,7 @@ class MultinomialNaiveBayes:
     def predict(self, X):
         """
         Tahmin yapar
-        X: harf sayı matrisi (n_samples, 29)
+        X: özellik matrisi (n_samples, 26162)
         """
         X = np.array(X)
         predictions = []
@@ -126,7 +126,7 @@ class MultinomialNaiveBayes:
     def predict_proba(self, X):
         """
         Sınıf olasılıklarını döndürür
-        X: harf sayı matrisi (n_samples, 29)
+        X: özellik matrisi (n_samples, 26162)
         """
         X = np.array(X)
         probabilities = []

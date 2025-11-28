@@ -1,3 +1,4 @@
+
 # Türkçe isim veri seti
 # 400 erkek ismi ve 400 kız ismi
 

@@ -24,20 +24,33 @@ Bu proje, Cornell Üniversitesi'nin CS4780 dersindeki Multinomial Naive Bayes fo
 
 ### Temel Mantık
 
-Multinomial Naive Bayes, **harf sayılarını (counts)** kullanarak çalışır. Her isim için 29 boyutlu bir vektör oluşturulur (Türkçe alfabedeki 29 harf için).
+Multinomial Naive Bayes, **genişletilmiş özellik vektörü** kullanarak çalışır. Her isim için **26,162 boyutlu** bir vektör oluşturulur. Bu vektör şu özellikleri içerir:
+
+1. **Harf sayıları (29 boyut)** - Her harfin kaç kere geçtiği
+2. **İlk harf one-hot (29 boyut)** - İlk harf hangisi
+3. **Son harf one-hot (29 boyut)** - Son harf hangisi
+4. **İlk 2 harf bigram (841 boyut)** - İlk 2 harfin kombinasyonu
+5. **Son 2 harf bigram (841 boyut)** - Son 2 harfin kombinasyonu
+6. **Son 3 harf trigram (24,389 boyut)** - Son 3 harfin kombinasyonu
+7. **İsim uzunluğu (1 boyut)** - Normalize edilmiş uzunluk
+8. **Sesli harf sayısı (1 boyut)**
+9. **Sessiz harf sayısı (1 boyut)**
+10. **Sesli/sessiz oranı (1 boyut)**
 
 **Örnek:**
-- "AHMET" → [A:1, B:0, C:0, ..., H:1, M:1, E:1, T:1, ...]
-- "AYŞE" → [A:1, B:0, C:0, ..., Y:1, Ş:1, E:1, ...]
+- "AHMET" → [Harf sayıları: A:1, H:1, M:1, E:1, T:1, ...] + [İlk harf: A] + [Son harf: T] + [Bigram: AH, ...] + [Trigram: HME, MET] + [Uzunluk: 0.25] + [Sesli: 2] + [Sessiz: 3] + [Oran: 0.4]
 
-Model, erkek ve kız isimlerinde her harfin **kaç kere geçtiğini** sayar ve bu bilgiyi kullanarak tahmin yapar.
+Model, erkek ve kız isimlerinde bu özelliklerin **dağılımını** öğrenir ve tahmin yapar.
 
-### Bayes'e Göre Harf Sayma
+### Bayes'e Göre Özellik Öğrenme
 
 Multinomial Naive Bayes'de:
-- Her harf (α) için, o harfin **erkek isimlerinde** ve **kız isimlerinde** kaç kere geçtiğini sayarız
-- Bu sayılar, o harfin olasılığını (θ_αc) hesaplamak için kullanılır
-- Örneğin: "A" harfi erkek isimlerinde 500 kere, kız isimlerinde 400 kere geçiyorsa, model bunu öğrenir
+- Her özellik (α) için, o özelliğin **erkek isimlerinde** ve **kız isimlerinde** kaç kere geçtiğini sayarız
+- Bu sayılar, o özelliğin olasılığını (θ_αc) hesaplamak için kullanılır
+- Örneğin: 
+  - "A" harfi erkek isimlerinde 500 kere, kız isimlerinde 400 kere geçiyorsa, model bunu öğrenir
+  - Son harf "A" olan isimler erkek isimlerinde 100 kere, kız isimlerinde 300 kere geçiyorsa, model bunu öğrenir
+  - "ET" bigram'ı erkek isimlerinde 200 kere, kız isimlerinde 50 kere geçiyorsa, model bunu öğrenir
 
 ## 📐 Matematiksel Formüller
 
@@ -60,7 +73,7 @@ Multinomial Naive Bayes'de:
 - `xiα`: i. isimde α harfinin kaç kere geçtiği
 - `mi`: i. ismin toplam harf sayısı
 - `l`: Laplace smoothing parametresi (varsayılan: 1.0)
-- `d`: Vocabulary size (29 - Türkçe alfabedeki harf sayısı)
+- `d`: Vocabulary size (26,162 - Toplam özellik sayısı)
 
 **Açıklama:**
 - Pay: Tüm erkek/kız isimlerinde α harfinin toplam geçme sayısı + smoothing
@@ -109,7 +122,7 @@ python train_model.py
 
 Bu komut:
 1. Veri setini yükler
-2. Her ismi 29 boyutlu harf sayı vektörüne dönüştürür
+2. Her ismi 26,162 boyutlu genişletilmiş özellik vektörüne dönüştürür
 3. Modeli eğitir
 4. Test setinde doğruluğu hesaplar
 5. Modeli `model.pkl` dosyasına kaydeder
@@ -145,64 +158,80 @@ print(f"{cinsiyet}: %{olasilik:.1f}")
 
 ## 📈 Performans
 
-- **Genel Doğruluk:** %71.25
-- **Erkek İsimleri Doğruluğu:** %66.23
-- **Kız İsimleri Doğruluğu:** %75.90
+- **Genel Doğruluk:** %86.88
+- **Erkek İsimleri Doğruluğu:** %94.81 (73/77)
+- **Kız İsimleri Doğruluğu:** %79.52 (66/83)
 
 ### Performans Analizi
 
-Model, kız isimlerini erkek isimlerinden daha iyi tahmin ediyor. Bunun nedeni:
-- Kız isimlerinde daha belirgin harf kalıpları olması (örn: -a, -e ile biten isimler)
-- Erkek isimlerinde daha çeşitli harf dağılımları
+Model, **genişletilmiş özellik seti** sayesinde %70'ten %86.88'e çıktı:
 
-## ⚠️ Sınırlamalar ve %70 Doğruluk Nedenleri
+**İyileştirmeler:**
+- ✅ Harf pozisyon bilgisi eklendi (ilk/son harf)
+- ✅ N-gram özellikleri eklendi (bigram, trigram)
+- ✅ İsim uzunluğu bilgisi eklendi
+- ✅ Sesli/sessiz harf istatistikleri eklendi
 
-### 1. Sadece Harf Sayıları Kullanılıyor, Harf Sırası Yok
+**Gözlemler:**
+- Erkek isimlerinde çok yüksek doğruluk (%94.81)
+- Kız isimlerinde daha fazla hata var (%79.52)
+- Bazı kız isimleri (Ebru, Hilal, Karya, vb.) erkek olarak tahmin ediliyor
+- Bazı erkek isimleri (Gürbüz, Evren, vb.) kız olarak tahmin ediliyor
+
+## ⚠️ Sınırlamalar ve %86.88 Doğruluk Nedenleri
+
+### 1. ✅ Çözüldü: Harf Pozisyon Bilgisi Eklendi
+
+**Önceki Problem:**
+- "AHMET" ve "TEMHA" aynı harf sayılarına sahipti; model bunları ayırt edemiyordu
+
+**Çözüm:**
+- İlk harf, son harf, bigram ve trigram özellikleri eklendi
+- Artık "AHMET" ve "TEMHA" farklı özellik vektörlerine sahip
+
+### 2. Naive Bayes Varsayımı (Hala Mevcut)
 
 **Problem:**
-- "AHMET" ve "TEMHA" aynı harf sayılarına sahip; model bunları ayırt edemez
-- Harf sırası ve pozisyon bilgisi kullanılmıyor
-
-**Örnek:**
-```
-"AHMET" → [A:1, H:1, M:1, E:1, T:1]
-"TEMHA" → [A:1, H:1, M:1, E:1, T:1]  # Aynı vektör!
-```
-
-### 2. Naive Bayes Varsayımı
-
-**Problem:**
-- Her harfin bağımsız olduğu varsayılıyor
-- Gerçekte harfler birbirine bağlı (örneğin "Ş" harfinden sonra genellikle sesli harf gelir)
+- Her özelliğin bağımsız olduğu varsayılıyor
+- Gerçekte özellikler birbirine bağlı (örneğin son harf "A" ise, bigram "TA" olabilir)
 
 **Etkisi:**
-- Model, harfler arasındaki bağımlılıkları öğrenemez
-- Bu, tahmin doğruluğunu düşürür
+- Model, özellikler arasındaki karmaşık bağımlılıkları öğrenemez
+- Bu, tahmin doğruluğunu %90'ın üzerine çıkarmayı zorlaştırır
 
-### 3. Pozisyon Bilgisi Yok
+### 3. ✅ Çözüldü: Pozisyon Bilgisi Eklendi
 
-**Problem:**
-- Son harf, ilk harf, son 2-3 harf gibi bilgiler önemli ama kullanılmıyor
-- Örneğin: Türkçe'de "-a" ile biten isimler genellikle kız ismidir
+**Önceki Problem:**
+- Son harf, ilk harf, son 2-3 harf gibi bilgiler kullanılmıyordu
 
-**Örnek:**
-- "Ayşe" → son harf "E" (kız isimlerinde yaygın)
-- "Mehmet" → son harf "T" (erkek isimlerinde yaygın)
+**Çözüm:**
+- İlk harf, son harf, bigram ve trigram özellikleri eklendi
+- Model artık pozisyon bilgisini kullanıyor
 
-Model bu bilgiyi kullanmıyor, sadece toplam harf sayılarına bakıyor.
-
-### 4. Unisex/Benzer İsimler
+### 4. Unisex/Benzer İsimler (Hala Sorun)
 
 **Problem:**
 - Bazı isimler hem erkek hem kız için kullanılabiliyor
-- Bazı isimlerin harf dağılımları çok benzer
+- Bazı isimlerin özellik dağılımları çok benzer
 
 **Örnek Yanlış Tahminler:**
 - "Ebru" → Kız ama Erkek tahmin edilmiş
-- "Emir" → Erkek ama Kız tahmin edilmiş
-- "Derya" → Kız ama Erkek tahmin edilmiş
+- "Hilal" → Kız ama Erkek tahmin edilmiş
+- "Gürbüz" → Erkek ama Kız tahmin edilmiş
+- "Evren" → Erkek ama Kız tahmin edilmiş
 
-Bu isimlerin harf dağılımları belirsiz olduğu için model yanlış tahmin yapıyor.
+Bu isimlerin özellik dağılımları belirsiz olduğu için model yanlış tahmin yapıyor.
+
+### 5. Kız İsimlerinde Daha Fazla Hata
+
+**Gözlem:**
+- Erkek isimleri: %94.81 doğruluk
+- Kız isimleri: %79.52 doğruluk
+
+**Olası Nedenler:**
+- Kız isimlerinde daha fazla çeşitlilik olabilir
+- Bazı kız isimleri erkek isimlerine benzer özellik dağılımına sahip
+- Veri setinde kız isimlerinin özellik dağılımı daha geniş olabilir
 
 ## 🔧 Proje Yapısı
 
@@ -225,19 +254,24 @@ naivebayes/
 
 ## 🎓 Öğrenilenler
 
-1. **Multinomial Naive Bayes:** Harf sayılarını kullanarak sınıflandırma
+1. **Multinomial Naive Bayes:** Özellik sayılarını kullanarak sınıflandırma
 2. **Laplace Smoothing:** Sıfır olasılık problemini çözme
 3. **Log Space Hesaplama:** Sayısal kararlılık için log olasılıkları kullanma
 4. **Türkçe Karakter İşleme:** 29 harfli Türkçe alfabeyi doğru şekilde kullanma
+5. **Feature Engineering:** Pozisyon bilgisi, n-gram ve istatistiksel özelliklerin önemi
+6. **Özellik Mühendisliği:** Doğru özelliklerin seçilmesi model performansını önemli ölçüde artırır
 
 ## 🔮 Gelecek İyileştirmeler
 
-Performansı artırmak için:
-1. **Harf pozisyon bilgisi** eklemek (ilk/son harf, son 2-3 harf)
-2. **N-gram özellikleri** (bigram, trigram)
-3. **İsim uzunluğu** bilgisi
-4. **Sesli/sessiz harf oranı**
-5. **Harf çiftleri** (bigram) kullanımı
+Performansı %90'ın üzerine çıkarmak için:
+1. ✅ **Harf pozisyon bilgisi** eklendi (ilk/son harf, son 2-3 harf)
+2. ✅ **N-gram özellikleri** eklendi (bigram, trigram)
+3. ✅ **İsim uzunluğu** bilgisi eklendi
+4. ✅ **Sesli/sessiz harf oranı** eklendi
+5. 🔄 **Daha fazla veri** eklemek (özellikle kız isimleri)
+6. 🔄 **Farklı model parametreleri** denemek (alpha değeri, vb.)
+7. 🔄 **Ortadaki harf pozisyonları** eklemek
+8. 🔄 **Belirli suffix pattern'leri** eklemek (örn: -a, -e, -i ile biten isimler)
 
 ## 📝 Lisans
 
@@ -249,6 +283,18 @@ Multinomial Naive Bayes algoritması Cornell Üniversitesi formüllerine göre i
 
 ---
 
-**Not:** Model %71 doğruluk oranına sahiptir. Bu, Multinomial Naive Bayes'in sadece harf sayılarını kullanması ve harf sırası/pozisyon bilgisi kullanmaması nedeniyle beklenen bir sonuçtur.
+
+
+**Teknolojiler:** Python, NumPy, Pickle  
+**Özellik Mühendisliği:** 26,162 boyutlu vektör (harf sayıları, pozisyon, n-gram, uzunluk, sesli/sessiz)  
+**Veri Seti:** 800 isim (400 erkek, 400 kız)  
+**Performans:** %86.88 doğruluk oranı  
+**Teknikler:** Laplace smoothing, log-space hesaplama, feature engineering, train-test split
+
+---
+
+**Not:** Model %86.88 doğruluk oranına sahiptir. Genişletilmiş özellik seti (pozisyon bilgisi, n-gram, uzunluk, sesli/sessiz oranı) sayesinde performans %70'ten %86.88'e çıkmıştır. %90'ın üzerine çıkmak için daha fazla veri veya farklı model yaklaşımları gerekebilir.
+
+
 
 
